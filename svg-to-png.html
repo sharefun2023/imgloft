@@ -438,14 +438,14 @@
       <tr><th scope="col">What is in your SVG</th><th scope="col">What the converted PNG contains</th></tr>
       <tr><td><code>width="24" height="24"</code></td><td>The pixel size you typed. The file's own dimensions never cap the export &mdash; the artwork is redrawn at your size, so small vector files become large crisp PNGs.</td></tr>
       <tr><td>A <code>viewBox</code>, no width or height</td><td>Also fine at any size you ask for. Such a file has no size of its own (browsers fall back to 300 &times; 150 when it sits on a page), which is exactly why the tool asks for dimensions.</td></tr>
-      <tr><td><code>&lt;image href="https://&hellip;"&gt;</code></td><td>Empty space where the picture was. External files are never fetched when an SVG is rendered as an image &mdash; no error, no warning.</td></tr>
+      <tr><td><code>&lt;image href="https://&hellip;"&gt;</code></td><td>The browser's broken-image icon, drawn at the size of the slot. The file is never fetched, so the picture cannot appear &mdash; but Chromium still paints its placeholder in its place. A relative path leaves the slot empty instead.</td></tr>
       <tr><td>A webfont loaded with <code>@import</code> or a linked stylesheet</td><td>Your fallback font. The font is never downloaded either, so text is set in whatever local font matches your font stack.</td></tr>
       <tr><td>A <code>&lt;style&gt;</code> block inside the file</td><td>Applied. Rules that live in the file itself do run, and SVG filters such as <code>feGaussianBlur</code> are rendered.</td></tr>
     </table>
     </div>
     <ul class="measured">
       <li><strong>Measured:</strong> a 24 &times; 24 SVG exported at 512 &times; 512 produced a 512 &times; 512 PNG (7,220 bytes, 183,184 painted pixels) &mdash; the vector was redrawn, not stretched.</li>
-      <li><strong>Measured:</strong> an SVG pointing at a photo by URL painted 0 pixels in that slot, while the identical picture inlined as a data URI filled all 40,000 pixels of it.</li>
+      <li><strong>Measured:</strong> the same picture inlined as a data URI filled all 14,400 pixels of a 120 &times; 120 slot; referenced by an absolute https URL (that URL returns 200, 44,915 bytes) it painted 11,837 pixels of broken-image placeholder instead of the picture; referenced by a relative path it painted none. Zero network requests in all three cases.</li>
       <li><strong>Measured:</strong> text set in an <code>@import</code>'ed webfont rendered pixel-for-pixel like the local monospace fallback (2,256 ink pixels both times), while a <code>&lt;style&gt;</code> rule in the same file did change the output colour.</li>
     </ul>
   </section>

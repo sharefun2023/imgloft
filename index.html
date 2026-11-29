@@ -38,7 +38,7 @@
       "priceCurrency": "USD"
     },
     "url": "https://imgloft.com",
-    "dateModified": "2026-10-14",
+    "dateModified": "2026-11-29",
     "browserRequirements": "Requires JavaScript",
     "featureList": "SVG to PNG conversion, image resizing, image compression, client-side processing, drag and drop"
   }
@@ -86,6 +86,14 @@
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "Batch processing is coming soon. For now, convert one SVG at a time — each conversion takes less than a second. If you drop several files at once, only the first is used."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why did my text change font in the PNG?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "An SVG stores a font name, not the font itself, so the browser sets the text in whatever is installed on the machine doing the conversion. If the named font is missing, the name is dropped without a warning: a missing family and no font-family at all produced byte-identical PNGs here. Embed the font as a data: URI or convert the text to outlines to keep it."
         }
       }
     ]
@@ -251,6 +259,19 @@
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .multi-note{color:var(--accent);font-size:.85rem;margin:-8px 16px 12px;line-height:1.45}
 .multi-note:empty{display:none}
+.data-section{margin:40px 0}
+.data-section h2{text-align:center;font-size:1.4rem;margin-bottom:18px}
+.data-section h3{font-size:1rem;margin:26px 0 8px}
+.data-section p{color:var(--text2);font-size:.92rem;line-height:1.65;margin:10px 0}
+.data-section ul{color:var(--text2);font-size:.88rem;line-height:1.6;margin:10px 0 10px 20px}
+.data-section code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.84em;background:var(--surface2);padding:1px 5px;border-radius:4px;color:var(--text)}
+.table-wrap{overflow-x:auto;margin:16px 0}
+.qtable{width:100%;border-collapse:collapse;font-size:.84rem;margin:0}
+.qtable caption{caption-side:top;text-align:left;color:var(--text2);font-size:.78rem;padding-bottom:8px}
+.qtable th,.qtable td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;line-height:1.45}
+.qtable thead th{color:var(--text2);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
+.qtable tbody tr:last-child td{border-bottom:none}
+.qtable td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -368,6 +389,93 @@
     </div>
   </section>
 
+  <section class="data-section" id="what-survives">
+    <h2>What survives the trip into a PNG</h2>
+    <p>This converter does what every browser-based converter does: it opens your file as an
+    image and draws that image onto a canvas. In that mode the SVG has to be entirely
+    self-contained — anything it asks the network for is skipped, and nothing is reported back.
+    Two cases account for most broken conversions: text set in a font the file only names, and
+    HTML embedded inside the SVG.</p>
+
+    <h3>Your font is whatever the converting machine happens to have</h3>
+    <p>An SVG stores a font <em>name</em>, not a font. Outlines only end up in the file if you
+    convert text to paths or embed the font. So <code>font-family="Poppins"</code> means “use
+    Poppins if it is installed here, otherwise use something else” — and the something-else is
+    chosen by the browser, silently. The seven conversions below changed one thing only: how the
+    font was declared. The artwork (600 × 200, one blue rect, the string
+    <em>Hamburgefonstiv</em> at 64 px) is otherwise identical, and every number was read off the
+    PNG the page itself wrote.</p>
+    <div class="table-wrap" role="region" aria-label="Font declarations and the resulting PNG" tabindex="0">
+      <table class="qtable">
+        <caption>Same artwork, seven font declarations. Ink width = painted width of the text in the output PNG.</caption>
+        <thead><tr><th scope="col">Declared in the SVG</th><th scope="col" class="num">Ink width</th><th scope="col" class="num">PNG</th><th scope="col">What the browser did</th></tr></thead>
+        <tbody>
+          <tr><td><code>font-family="Lato"</code> (installed here)</td><td class="num">481 px</td><td class="num">12,035 B</td><td>Used Lato.</td></tr>
+          <tr><td>no <code>font-family</code> at all</td><td class="num">446 px</td><td class="num">12,094 B</td><td>Browser default — Liberation Serif metrics on this machine.</td></tr>
+          <tr><td><code>font-family="Poppins"</code> (not installed)</td><td class="num">446 px</td><td class="num">12,094 B</td><td><strong>Byte-identical to the row above.</strong> The name was dropped, not approximated.</td></tr>
+          <tr><td><code>font-family="serif"</code></td><td class="num">446 px</td><td class="num">12,094 B</td><td>The same file again — here “serif” and “no font” resolve to one font.</td></tr>
+          <tr><td><code>@font-face</code> with <code>url(https://…)</code></td><td class="num">446 px</td><td class="num">12,094 B</td><td>Never downloaded: 0 network requests during the conversion. Same file a fourth time.</td></tr>
+          <tr><td><code>@font-face</code> with <code>url(data:font/woff2;base64,…)</code></td><td class="num">526 px</td><td class="num">12,750 B</td><td>The embedded font is used.</td></tr>
+          <tr><td><code>font-family="DejaVu Serif"</code> (installed here)</td><td class="num">557 px</td><td class="num">12,952 B</td><td>Used DejaVu Serif.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Four different declarations — none at all, a missing family, the generic <code>serif</code>,
+    and a webfont that lives on a server — produced the same PNG, sha256
+    <code>e6854e2a6045…</code>. The honest reading is not “fonts are broken”: a font name in an
+    SVG is a request, and the request is answered by the machine doing the conversion. Your design
+    and the person converting it can sit on different computers with different fonts installed.</p>
+    <p>The same eleven characters measured 446, 481 and 557 px depending on which font answered —
+    a <strong>25% spread in line width</strong>. Text that just fit inside your artboard can
+    overflow it, and centred or right-anchored text drifts sideways instead. Two fixes actually
+    work: convert the text to outlines in your editor (Illustrator: Type → Create Outlines; Figma:
+    right-click → Outline stroke), or embed the font as a <code>data:</code> URI — the row above is
+    the proof that an embedded font survives.</p>
+
+    <h3>Anything the file fetches from the network is gone</h3>
+    <p>The same lock-down applies to every other external resource. Six files, one slot in the
+    artwork each (120 × 120 px at 300,20), converted on this page:</p>
+    <div class="table-wrap" role="region" aria-label="External resources and what the PNG contains" tabindex="0">
+      <table class="qtable">
+        <caption>What is in the 120 × 120 slot, counted on the output PNG</caption>
+        <thead><tr><th scope="col">In the SVG</th><th scope="col">In the PNG</th><th scope="col" class="num">Pixels in slot</th></tr></thead>
+        <tbody>
+          <tr><td><code>&lt;image href="data:image/png;base64,…"&gt;</code></td><td>The picture itself — 14,247 of the slot's 14,400 pixels came out exactly <code>#dc143c</code>.</td><td class="num">14,400 painted</td></tr>
+          <tr><td><code>&lt;image href="https://imgloft.com/og-image.png"&gt;</code> (that URL returns 200, 44,915 B)</td><td><strong>The browser's broken-image icon</strong>, scaled to the slot: 11,837 pixels of grey frame, blue sky and green hill, baked into the download.</td><td class="num">11,837 painted</td></tr>
+          <tr><td><code>&lt;image href="og-image.png"&gt;</code> (relative path)</td><td>Nothing at all — the slot stays fully transparent.</td><td class="num">0 painted</td></tr>
+          <tr><td><code>&lt;use href="https://…/sprite.svg#icon"&gt;</code></td><td>Nothing at all, byte-identical to the relative-path row above (sha256 <code>7eae135e…</code>).</td><td class="num">0 painted</td></tr>
+          <tr><td><code>&lt;style&gt;</code> block inside the file</td><td>The rule is applied — the slot came out <code>#1f6feb</code> as written.</td><td class="num">14,400 painted</td></tr>
+          <tr><td><code>&lt;style&gt;@import url(https://…);</code></td><td>The stylesheet is skipped, so the rect falls back to SVG's default fill: solid black.</td><td class="num">14,400 black</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Note the two flavours of “broken”: an absolute URL that cannot be loaded leaves the
+    browser's picture-shaped placeholder — a grey-and-green icon in the middle of your export, at
+    the size of the slot — while a relative path leaves nothing at all. Both happen with zero
+    network requests, so neither shows up in a dev-tools network panel, and the tool has no error
+    to report: it exports successfully and prints a file size.</p>
+
+    <h3>An SVG with HTML inside fails completely</h3>
+    <p><code>&lt;foreignObject&gt;</code> is the element that carries HTML inside an SVG — rich
+    text labels, divs, HTML tables, and anything a design tool exported that way. Once a canvas has
+    drawn one, Chromium marks the canvas as tainted and refuses to export it:
+    <code>toBlob()</code> throws a <code>SecurityError</code>. This page catches the throw and
+    prints “Conversion failed — this browser could not render the SVG. Check that the file contains
+    valid SVG markup”. The file is valid; the export is what failed, and no part of the drawing is
+    delivered.</p>
+    <ul>
+      <li><strong>Measured:</strong> a 10 × 10 <em>empty</em> <code>foreignObject</code> killed the export.</li>
+      <li><strong>Measured:</strong> the same element parked at −5000, −5000 — nowhere near the visible area — killed it too.</li>
+      <li><strong>Measured:</strong> the same file without that element converted normally in the same session.</li>
+    </ul>
+    <p>To check a file before converting, open it in a text editor and search for three strings:
+    <code>@font-face</code>, <code>href="http</code>, and <code>foreignObject</code>. Those are the
+    three that drop silently. Paths, rects, circles, gradients, filters, masks,
+    <code>text-anchor</code> and <code>tspan</code> all survive — a text element with
+    <code>text-anchor="middle"</code> at x=300 centred its ink at 300.5 px, and a
+    <code>tspan</code> with its own fill kept both colours in the output.</p>
+  </section>
+
   <section class="faq">
     <h2>FAQ</h2>
     <div class="faq-item">
@@ -389,6 +497,10 @@
     <div class="faq-item">
       <h3><button type="button" class="faq-btn" aria-expanded="false">What about batch conversion?</button></h3>
       <p>Batch processing is coming soon. For now, convert one SVG at a time — each conversion takes less than a second. If you drop several files at once, only the first is used.</p>
+    </div>
+    <div class="faq-item">
+      <h3><button type="button" class="faq-btn" aria-expanded="false">Why did my text change font in the PNG?</button></h3>
+      <p>An SVG stores a font name, not the font itself, so the browser sets the text in whatever is installed on the machine doing the conversion. If the named font is missing, the name is dropped without a warning: a missing family and no font-family at all produced byte-identical PNGs here. Embed the font as a data: URI or convert the text to outlines to keep it.</p>
     </div>
   </section>
 </main>
