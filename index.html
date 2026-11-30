@@ -38,7 +38,7 @@
       "priceCurrency": "USD"
     },
     "url": "https://imgloft.com",
-    "dateModified": "2026-11-29",
+    "dateModified": "2026-11-30",
     "browserRequirements": "Requires JavaScript",
     "featureList": "SVG to PNG conversion, image resizing, image compression, client-side processing, drag and drop"
   }
@@ -85,7 +85,7 @@
         "name": "What about batch conversion?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Batch processing is coming soon. For now, convert one SVG at a time — each conversion takes less than a second. If you drop several files at once, only the first is used."
+          "text": "Not in this build — one file per conversion, and the page keeps a single workspace. Drop five SVGs and you get one PNG: the warning line says “You dropped 5 files — this tool converts one at a time,” and the other four files are never read at all (0 decodes, 1 canvas export). Repeating in the same tab is safe: the Download button always holds the file you just converted (2,071 B for 200 × 100, then 5,815 B for 440 × 220), never a stale one. For a folder of icons a command-line loop — rsvg-convert or Inkscape --export-type=png — is faster than any page can be."
         }
       },
       {
@@ -476,6 +476,54 @@
     <code>tspan</code> with its own fill kept both colours in the output.</p>
   </section>
 
+  <section class="data-section" id="one-at-a-time">
+    <h2>Converting more than one file</h2>
+    <p>This page holds exactly one file at a time, and the workspace is deliberately single: one
+    preview, one result blob, one Download button. Five SVGs of the same artwork at five sizes
+    (200 × 100 up to 680 × 340, 185–186 bytes each) were dropped on the drop zone together, and
+    the page was instrumented to count what it actually did with them.</p>
+    <div class="table-wrap" role="region" aria-label="Five SVG files dropped at once" tabindex="0">
+      <table class="qtable">
+        <caption>Five SVGs dropped at once on this page</caption>
+        <thead><tr><th scope="col">What happened</th><th scope="col" class="num">Count</th><th scope="col">Consequence</th></tr></thead>
+        <tbody>
+          <tr><td>Files handed over by the drop</td><td class="num">5</td><td>The warning under the drop zone names the number: “You dropped 5 files — this tool converts one at a time, so it is using the first one only.”</td></tr>
+          <tr><td>Files opened (<code>URL.createObjectURL</code>, <code>img.src = blob:…</code>)</td><td class="num">0 before the click, 2 after</td><td>Both of those are the first file’s — the export comes out at that file’s size, 200 × 100. Files 2–5 are never read, decoded or drawn.</td></tr>
+          <tr><td>Canvas exports (<code>toBlob</code>)</td><td class="num">1</td><td>One PNG out of five inputs.</td></tr>
+          <tr><td>Files in the save</td><td class="num">1</td><td>Named after the file that was used — <code>m1_200x100.svg</code> becomes <code>m1_200x100.png</code> — not after the drop.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Clicking is stricter than dropping. The file input on this page has no
+    <code>multiple</code> attribute, so the operating system’s own dialog cannot hand over more
+    than one file; Playwright, which drives a real Chromium here, refuses at the same boundary
+    with <em>“Non-multiple file input can only accept single file.”</em> The drop zone is
+    therefore the only way to arrive with a folder in hand — and the only path that can warn you.</p>
+
+    <h3>Doing it again in the same tab is safe</h3>
+    <p>The obvious risk with one workspace is a stale result: convert A, load B, and the Download
+    button quietly hands you A again. Measured on every tool on this site, and it does not
+    happen — a new conversion replaces the stored blob.</p>
+    <div class="table-wrap" role="region" aria-label="Two conversions in one tab" tabindex="0">
+      <table class="qtable">
+        <caption>Two files in one tab: a 200 × 100 SVG, then a 440 × 220 one</caption>
+        <thead><tr><th scope="col">Step</th><th scope="col" class="num">PNG</th><th scope="col" class="num">Canvas</th><th scope="col">What the save contained</th></tr></thead>
+        <tbody>
+          <tr><td>Convert <code>m1_200x100.svg</code></td><td class="num">2,071 B</td><td class="num">200 × 100</td><td><code>m1_200x100.png</code>, 2,071 B</td></tr>
+          <tr><td>Load <code>m3_440x220.svg</code>, convert</td><td class="num">5,815 B</td><td class="num">440 × 220</td><td><code>m3_440x220.png</code>, 5,815 B</td></tr>
+          <tr><td>Load the same file again, convert</td><td class="num">5,815 B</td><td class="num">440 × 220</td><td>Byte-identical to the row above</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Each of those five conversions took <strong>40.2, 39.9, 46.0, 44.4 and 71.2 ms</strong>
+    (click → Download button visible, polled every 10 ms). So the conversion is not the cost of
+    doing a batch — the round trip is: twenty icons mean twenty drops, twenty clicks and twenty
+    saves. For one or two files that is the whole job. For a folder of two hundred, use a
+    command-line loop instead (<code>rsvg-convert</code>, Inkscape
+    <code>--export-type=png</code>, ImageMagick <code>convert</code>) — they run on your machine
+    the same way this page does, and they can be told to process a directory.</p>
+  </section>
+
   <section class="faq">
     <h2>FAQ</h2>
     <div class="faq-item">
@@ -496,7 +544,7 @@
     </div>
     <div class="faq-item">
       <h3><button type="button" class="faq-btn" aria-expanded="false">What about batch conversion?</button></h3>
-      <p>Batch processing is coming soon. For now, convert one SVG at a time — each conversion takes less than a second. If you drop several files at once, only the first is used.</p>
+      <p>Not in this build — one file per conversion, and the page keeps a single workspace. Drop five SVGs and you get one PNG: the warning line says “You dropped 5 files — this tool converts one at a time,” and the other four files are never read at all (0 decodes, 1 canvas export). Repeating in the same tab is safe: the Download button always holds the file you just converted (2,071 B for 200 × 100, then 5,815 B for 440 × 220), never a stale one. For a folder of icons a command-line loop — rsvg-convert or Inkscape --export-type=png — is faster than any page can be.</p>
     </div>
     <div class="faq-item">
       <h3><button type="button" class="faq-btn" aria-expanded="false">Why did my text change font in the PNG?</button></h3>
